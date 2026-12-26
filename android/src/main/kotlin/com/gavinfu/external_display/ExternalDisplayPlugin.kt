@@ -76,7 +76,7 @@ class ExternalDisplayPlugin: FlutterPlugin, MethodCallHandler, StreamHandler, Ac
     methodChannel.setMethodCallHandler(this)
   }
 
-  /** Dismiss presentation, detach view, and destroy engine for [routeName]. */
+  /** 關閉 Presentation、卸下 view，並銷毀 [routeName] 對應的引擎。 */
   private fun tearDownSession(routeName: String) {
     activeFlutterViews.remove(routeName)?.detachFromFlutterEngine()
 
@@ -122,7 +122,7 @@ class ExternalDisplayPlugin: FlutterPlugin, MethodCallHandler, StreamHandler, Ac
             displayId = display.displayId
           }
           if (display != null) {
-            // Reconnect / repeated connect must not stack Presentations or leak engines.
+            // 重新連線／重複 connect 不可疊加 Presentation，也不可漏掉引擎。
             tearDownSession(routeName)
 
             val flutterEngine = FlutterEngine(context)

@@ -1,3 +1,10 @@
+## 0.5.5
+
+### Fixed
+- **macOS**: Opening or entering fullscreen on the external window no longer leaves a blank Flutter surface. The secondary view is forced to layout and paint again.
+- **macOS**: Main-window fullscreen no longer forces the external window into fullscreen; it stays a normal titled window unless `createWindow(fullscreen: true)` is requested.
+- **macOS**: Fullscreen transitions no longer drop `receiveParametersListener` while the external engine is still running.
+
 ## 0.5.4
 
 ### Added

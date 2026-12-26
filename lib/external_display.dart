@@ -6,10 +6,10 @@ import 'src/shared_event_channel.dart';
 /// 外接顯示器
 final externalDisplay = ExternalDisplay();
 
-/// Callback when an external display is plugged (`true`) or unplugged (`false`).
+/// 外接顯示器插入（`true`）或拔除（`false`）時的回呼。
 typedef ExternalDisplayStatusListener = void Function(bool connecting);
 
-/// Callback when parameters are received from the external view.
+/// 從外接畫面收到參數時的回呼。
 typedef ExternalDisplayParameterListener = void Function({
   required String action,
   dynamic value,
@@ -17,16 +17,15 @@ typedef ExternalDisplayParameterListener = void Function({
 
 /// 提供 'ExternalDisplay' method
 ///
-/// All instances in an isolate share one native subscription and the plug
-/// state; disposing one instance does not affect the others.
+/// 同一個 isolate 內的所有實例共用一份原生訂閱與插拔狀態；
+/// 釋放其中一個實例不會影響其他實例。
 class ExternalDisplay {
   final Set<ExternalDisplayStatusListener> _statusListeners = {};
   final Set<ExternalDisplayParameterListener> _receiveParameterListeners = {};
-  // Shared by every instance: the last plug state the platform reported.
+  // 所有實例共用：平台最後一次回報的插拔狀態。
   static bool _isPlugging = false;
   Size? _currentResolution;
-  // Counts the unplug (`false`) events this instance received; [connect]
-  // compares it across its call.
+  // 此實例收到的拔除（`false`）事件次數；[connect] 會在呼叫前後比對。
   int _unplugs = 0;
   bool _isDisposed = false;
 
@@ -35,10 +34,9 @@ class ExternalDisplay {
   static const EventChannel _monitorStateListener =
       EventChannel('monitorStateListener');
 
-  // While no instance is live nothing observes the display, so the plug state
-  // is forgotten until the platform reports it again: Android and iOS report
-  // an attached display right after a listen, macOS when a window is created
-  // or closed.
+  // 沒有存活實例時不會再觀察顯示器，因此會忘掉插拔狀態，直到平台再次回報：
+  // Android 與 iOS 在開始 listen 後會立刻回報已連接的顯示器，macOS 則在
+  // 建立或關閉視窗時才回報。
   static final SharedEventChannel<ExternalDisplay> _monitor =
       SharedEventChannel<ExternalDisplay>(
     _monitorStateListener,
@@ -52,10 +50,9 @@ class ExternalDisplay {
     if (isSupportedPlatform) {
       _monitor.attach(this);
       if (_isPlugging) {
-        // On Android and iOS each instance used to receive the native initial
-        // `true` after its own listen. The shared subscription already had
-        // it, so repeat it once for this instance unless it is disposed or
-        // unplugged first.
+        // Android 與 iOS 以前每個實例在自己 listen 後都會收到原生端初始的
+        // `true`。共用訂閱已經收過，因此在此實例尚未釋放、也尚未拔除時，
+        // 再補送一次。
         scheduleMicrotask(() {
           if (!_isDisposed && _isPlugging) {
             notifyEach(_statusListeners, (listener) => listener(true),
@@ -96,8 +93,7 @@ class ExternalDisplay {
     }
   }
 
-  /// Calls [method] on the native side, or returns `null` without touching
-  /// the channel on a platform the plugin does not support.
+  /// 呼叫原生端的 [method]；在外掛不支援的平台則不碰通道並回傳 `null`。
   static Future<T?> _invoke<T>(String method, [dynamic arguments]) async {
     if (!isSupportedPlatform) {
       return null;
@@ -108,9 +104,8 @@ class ExternalDisplay {
   /// 是否已釋放資源
   bool get isDisposed => _isDisposed;
 
-  /// Stops this instance's listeners; the native subscription shared with the
-  /// other instances is cancelled once the last one is disposed, and the
-  /// shared [isPlugging] is reset.
+  /// 停止此實例的 listener；與其他實例共用的原生訂閱會在最後一個實例
+  /// 釋放後取消，並重設共用的 [isPlugging]。
   ///
   /// 全域 [externalDisplay] 會活到 process 結束，若不再需要監聽插拔／參數，
   /// 應呼叫此方法；僅移除單一 listener 時請用 [removeStatusListener] /
@@ -133,7 +128,7 @@ class ExternalDisplay {
 
   /// 建立外接顯示器頁面, 只供 macOS 使用。
   ///
-  /// Returns `true` when the native side reports success.
+  /// 原生端回報成功時回傳 `true`。
   Future<bool> createWindow({
     String? title,
     bool? fullscreen,
@@ -156,7 +151,7 @@ class ExternalDisplay {
 
   /// 銷毀外接顯示器頁面, 只供 macOS 使用。
   ///
-  /// Returns `true` when a window was destroyed.
+  /// 有視窗被銷毀時回傳 `true`。
   Future<bool> destroyWindow() async {
     final result =
         await _invoke<dynamic>('destroyWindow');
@@ -168,14 +163,13 @@ class ExternalDisplay {
 
   /// 連接外接顯示器並取得分辨率。
   ///
-  /// Returns `true` when connected and [resolution] was updated; otherwise
-  /// `false` and [resolution] is cleared.
+  /// 連線成功且已更新 [resolution] 時回傳 `true`；否則回傳 `false` 並清除
+  /// [resolution]。
   ///
-  /// An unplug (`false` status event) that reaches this instance while the
-  /// call is in flight ends the session it would report: the call then
-  /// returns `false` and leaves [resolution] cleared, whatever the native side
-  /// answered. On iOS the status event of a session that ends right after
-  /// connecting can reach Dart before the connect result sent earlier.
+  /// 若此實例在呼叫進行中收到拔除（`false` 狀態事件），這次連線所代表的
+  /// session 已結束：呼叫會回傳 `false` 並讓 [resolution] 維持清除，不論
+  /// 原生端回覆什麼。iOS 上，連線後立刻結束的 session 狀態事件，可能比
+  /// 稍早送出的 connect 結果更早到達 Dart。
   Future<bool> connect({String? routeName, int? targetScreen}) async {
     final unplugsBefore = _unplugs;
     final size = await _invoke<dynamic>(
@@ -196,7 +190,7 @@ class ExternalDisplay {
 
   /// 斷開外接顯示器。
   ///
-  /// Returns `true` when the native side reports success.
+  /// 原生端回報成功時回傳 `true`。
   Future<bool> disconnect({String? routeName}) async {
     final result = await _invoke<dynamic>(
       'disconnect',
@@ -210,8 +204,7 @@ class ExternalDisplay {
 
   /// 等候外部顯示器可以接收參數。
   ///
-  /// Returns `true` when ready. Optional [onReady] / [onError] callbacks are
-  /// invoked for convenience.
+  /// 就緒時回傳 `true`。可選的 [onReady] / [onError] 回呼方便呼叫端使用。
   Future<bool> waitingTransferParametersReady({
     VoidCallback? onReady,
     VoidCallback? onError,
@@ -231,9 +224,9 @@ class ExternalDisplay {
     return _currentResolution;
   }
 
-  /// Whether [connect] succeeded on this instance and neither [disconnect],
-  /// [destroyWindow], a failed [connect] nor an unplug seen before [dispose]
-  /// has cleared it since: `true` exactly while [resolution] is set.
+  /// 此實例的 [connect] 是否成功，且之後沒有被 [disconnect]、
+  /// [destroyWindow]、失敗的 [connect]，或 [dispose] 前看到的拔除清掉：
+  /// 只有 [resolution] 有值時為 `true`。
   bool get isConnected => _currentResolution != null;
 
   /// 取得顯示器插拔的狀態
@@ -252,10 +245,9 @@ class ExternalDisplay {
 
   /// 監控外接顯示器的插拔
   ///
-  /// If [isPlugging] is already `true` when this instance is created,
-  /// listeners added synchronously right after construction receive `true`
-  /// once; a listener added later (for example after an `await`) should read
-  /// [isPlugging] instead. Listeners added after [dispose] are ignored.
+  /// 若建立此實例時 [isPlugging] 已是 `true`，建構後立刻同步加入的
+  /// listener 會收到一次 `true`；稍後才加入的（例如 `await` 之後）應改讀
+  /// [isPlugging]。[dispose] 之後加入的 listener 會被忽略。
   void addStatusListener(ExternalDisplayStatusListener listener) {
     if (!_isDisposed) {
       _statusListeners.add(listener);
@@ -269,7 +261,7 @@ class ExternalDisplay {
 
   /// 監控接收參數
   ///
-  /// Listeners added after [dispose] are ignored.
+  /// [dispose] 之後加入的 listener 會被忽略。
   void addReceiveParameterListener(ExternalDisplayParameterListener listener) {
     if (!_isDisposed) {
       _receiveParameterListeners.add(listener);

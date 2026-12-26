@@ -11,8 +11,20 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
     public static var sendParameters:FlutterMethodChannel?
     public static var externalWindow: NSWindow?
     public static var externalEngine: FlutterEngine?
-    /// Observer that tears down the external session when the main app window closes.
+    /// 主程式視窗關閉時，用來拆除外接 session 的 observer。
     static var otherWindowCloseObserver: NSObjectProtocol?
+    /// 放置外接視窗時使用的目標螢幕索引。
+    static var targetScreenIndex: Int = 0
+    /// 最後一次一般視窗大小；若 AppKit 強制進入全螢幕，用來還原。
+    static var windowedFrame: NSRect?
+    /// 僅在 createWindow(fullscreen: true) 要求鋪滿螢幕時為 true。
+    static var requestedFullScreen = false
+    /// 外接視窗在未進入 AppKit 全螢幕的情況下鋪滿螢幕時為 true。
+    static var coveringScreen = false
+    /// 離開原生全螢幕後，還原一般視窗或再次鋪滿螢幕。
+    static var pendingRestoreAfterExit = false
+    /// 避免全螢幕／縮放 callback 重入版面更新。
+    static var refreshingLayout = false
     
     public static func register(with registrar: FlutterPluginRegistrar) {
         // 建立 Flutter EventChannel
@@ -24,10 +36,10 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
         registrar.addMethodCallDelegate(ExternalDisplayPlugin(), channel: connect)
     }
 
-    /// Tear down external window, channels, and engine.
+    /// 拆除外接視窗、通道與引擎。
     /// - Parameters:
-    ///   - notifyUnplug: Whether to notify the main view that the external display was removed.
-    ///   - isClosing: Pass `true` when called from `windowWillClose` so we do not call `close()` again.
+    ///   - notifyUnplug: 是否通知主畫面外接顯示器已移除。
+    ///   - isClosing: 從 `windowWillClose` 呼叫時傳 `true`，避免再次呼叫 `close()`。
     public static func tearDownExternalSession(notifyUnplug: Bool, isClosing: Bool = false) {
         guard externalWindow != nil || externalEngine != nil else {
             return
@@ -49,10 +61,15 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
         let engine = externalEngine
         externalWindow = nil
         externalEngine = nil
+        coveringScreen = false
+        requestedFullScreen = false
+        pendingRestoreAfterExit = false
+        windowedFrame = nil
+        refreshingLayout = false
 
         window?.delegate = nil
-        // Detach the view before shutting down the engine so Impeller/Metal
-        // is not asked for a new backing store on a dying surface.
+        // 先卸下 view 再關閉引擎，避免 Impeller/Metal 在即將失效的表面上
+        // 被要求建立新的 backing store。
         window?.contentViewController = nil
         engine?.shutDownEngine()
         if !isClosing {
@@ -64,7 +81,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
         }
     }
 
-    /// The primary Flutter window (excludes the external display window).
+    /// 主 Flutter 視窗（不含外接顯示器視窗）。
     static func findMainAppWindow() -> NSWindow? {
         return NSApp.windows.first { window in
             window !== externalWindow
@@ -73,12 +90,11 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
         }
     }
 
-    /// Observe only the main window closing — not every NSWindow.
+    /// 只觀察主視窗關閉，不要聽所有 NSWindow。
     ///
-    /// Listening to all `willCloseNotification`s is unsafe: AppKit creates and
-    /// closes transient windows during fullscreen enter/exit. Those closings
-    /// would tear down the external FlutterEngine mid-resize and crash with
-    /// "Could not create the embedder backing store".
+    /// 聽全部 `willCloseNotification` 不安全：AppKit 在進入／離開全螢幕時會
+    /// 建立並關閉暫時視窗。那些關閉會在縮放途中拆掉外接 FlutterEngine，
+    /// 並以 "Could not create the embedder backing store" 當掉。
     static func observeMainWindowClose() {
         if let observer = otherWindowCloseObserver {
             NotificationCenter.default.removeObserver(observer)
@@ -93,6 +109,116 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
             queue: .main
         ) { _ in
             ExternalDisplayPlugin.tearDownExternalSession(notifyUnplug: true)
+        }
+    }
+
+    static func resolvedScreen() -> NSScreen {
+        let screens = NSScreen.screens
+        if targetScreenIndex >= 0 && targetScreenIndex < screens.count {
+            return screens[targetScreenIndex]
+        }
+        return screens.last ?? NSScreen.main ?? screens[0]
+    }
+
+    static func applyWindowChrome(covering: Bool) {
+        guard let window = externalWindow else { return }
+        coveringScreen = covering
+        let mainFullScreen = findMainAppWindow()?.styleMask.contains(.fullScreen) == true
+        if covering {
+            window.collectionBehavior = [
+                .fullScreenAuxiliary,
+                .canJoinAllSpaces,
+                .managed,
+            ]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask.insert(.fullSizeContentView)
+        } else {
+            // 維持一般有標題列的視窗。若主視窗已全螢幕，auxiliary 行為可讓
+            // 此外接視窗繼續顯示，而不必跟著進入全螢幕。
+            window.collectionBehavior = mainFullScreen
+                ? [.fullScreenAuxiliary, .canJoinAllSpaces, .managed]
+                : [.fullScreenPrimary, .managed, .participatesInCycle]
+            window.titleVisibility = .visible
+            window.titlebarAppearsTransparent = false
+            window.styleMask.remove(.fullSizeContentView)
+        }
+    }
+
+    /// 以外接視窗的一般有標題列模式顯示。
+    static func presentWindowed(frame: NSRect) {
+        guard let window = externalWindow else { return }
+        windowedFrame = frame
+        if window.styleMask.contains(.fullScreen) {
+            pendingRestoreAfterExit = true
+            window.toggleFullScreen(nil)
+            return
+        }
+        applyWindowChrome(covering: false)
+        window.setFrame(frame, display: true)
+        window.orderFront(nil)
+        refreshExternalViewLayout()
+    }
+
+    /// 不進入原生全螢幕 Space，直接鋪滿目標螢幕。
+    /// 僅在 createWindow(fullscreen: true) 時使用。
+    static func coverTargetScreen() {
+        guard let window = externalWindow else { return }
+        if window.styleMask.contains(.fullScreen) {
+            pendingRestoreAfterExit = true
+            window.toggleFullScreen(nil)
+            return
+        }
+        applyWindowChrome(covering: true)
+        window.setFrame(resolvedScreen().frame, display: true)
+        window.orderFront(nil)
+        refreshExternalViewLayout()
+    }
+
+    static func mainWindowIsFullScreen() -> Bool {
+        return findMainAppWindow()?.styleMask.contains(.fullScreen) == true
+    }
+
+    /// 主視窗若已全螢幕，不可讓投影視窗也維持在全螢幕。
+    static func restoreWindowedIfNeeded() {
+        guard let window = externalWindow, !requestedFullScreen else { return }
+        guard mainWindowIsFullScreen() else { return }
+        if window.styleMask.contains(.fullScreen) {
+            pendingRestoreAfterExit = true
+            window.toggleFullScreen(nil)
+        }
+    }
+
+    /// 強制第二個 Flutter view 對齊視窗並重新繪製。
+    static func refreshExternalViewLayout() {
+        if refreshingLayout {
+            return
+        }
+        guard let window = externalWindow, let contentView = window.contentView else {
+            return
+        }
+        refreshingLayout = true
+        contentView.needsLayout = true
+        contentView.layoutSubtreeIfNeeded()
+        if let flutterView = window.contentViewController?.view {
+            if flutterView.frame != contentView.bounds {
+                flutterView.frame = contentView.bounds
+            }
+            flutterView.needsLayout = true
+            flutterView.needsDisplay = true
+        }
+        window.displayIfNeeded()
+        refreshingLayout = false
+        DispatchQueue.main.async {
+            guard let window = ExternalDisplayPlugin.externalWindow,
+                  let contentView = window.contentView else {
+                return
+            }
+            if window.contentViewController?.view.frame != contentView.bounds {
+                window.contentViewController?.view.frame = contentView.bounds
+            }
+            window.contentViewController?.view.needsLayout = true
+            window.displayIfNeeded()
         }
     }
 
@@ -125,31 +251,31 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
                 let screenIndex = args?["targetScreen"] as? Int ?? NSScreen.screens.count-1
  
                 DispatchQueue.main.async {
-                    var frame = NSScreen.screens[0].frame
                     let resolvedIndex: Int
                     if screenIndex >= 0 && screenIndex < NSScreen.screens.count {
                         resolvedIndex = screenIndex
                     } else {
                         resolvedIndex = NSScreen.screens.count - 1
                     }
-                    frame = NSScreen.screens[resolvedIndex].frame
-                    frame.origin.y = frame.maxY
+                    ExternalDisplayPlugin.targetScreenIndex = resolvedIndex
+                    ExternalDisplayPlugin.requestedFullScreen = fullscreen
+                    let screen = NSScreen.screens[resolvedIndex]
+                    var frame = screen.visibleFrame
+                    frame.size = NSSize(
+                        width: min(CGFloat(windowWidth), frame.width),
+                        height: min(CGFloat(windowHeight), frame.height)
+                    )
+                    ExternalDisplayPlugin.windowedFrame = frame
 
                     if ExternalDisplayPlugin.externalWindow == nil {
                         ExternalDisplayPlugin.externalWindow = NSWindow(
                             contentRect: frame,
                             styleMask: [.titled, .closable, .miniaturizable, .resizable],
                             backing: .buffered,
-                            defer: true,
-                            screen: NSScreen.screens[resolvedIndex]
+                            defer: false,
+                            screen: screen
                         )
-                        // Allow native fullscreen without relying on transient
-                        // AppKit helper windows that previously tripped our close observer.
-                        ExternalDisplayPlugin.externalWindow?.collectionBehavior = [
-                            .fullScreenPrimary,
-                            .managed,
-                            .participatesInCycle,
-                        ]
+                        ExternalDisplayPlugin.applyWindowChrome(covering: false)
 
                         let flutterEngine = FlutterEngine(name: "External Window", project: FlutterDartProject())
                         flutterEngine.run(withEntrypoint: "externalDisplayMain")
@@ -165,7 +291,6 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
                         ExternalDisplayPlugin.externalWindow?.title = title
                         ExternalDisplayPlugin.externalWindow?.contentViewController = externalViewController
                         ExternalDisplayPlugin.externalWindow?.isReleasedWhenClosed = false
-                        ExternalDisplayPlugin.externalWindow?.setFrameAutosaveName("External Window")
                         ExternalDisplayPlugin.externalWindow?.delegate = self
 
                         ExternalDisplayPlugin.observeMainWindowClose()
@@ -174,19 +299,32 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
                     if title != "External View" {
                         ExternalDisplayPlugin.externalWindow?.title = title
                     }
-                        
+
                     ExternalDisplayPlugin.externalWindow?.orderFront(nil)
-                    ExternalDisplayPlugin.externalWindow?.setFrameOrigin(frame.origin)
-                    
+
                     if fullscreen {
-                        // toggleFullScreen flips the state: calling it on a window that is
-                        // already fullscreen (a repeated createWindow) would leave fullscreen.
-                        if let window = ExternalDisplayPlugin.externalWindow,
-                           !window.styleMask.contains(.fullScreen) {
-                            window.toggleFullScreen(nil)
-                        }
+                        // 明確要求全螢幕時仍鋪滿目標螢幕，但不走原生全螢幕，
+                        // 讓 Flutter view 能正常繪製。
+                        ExternalDisplayPlugin.coverTargetScreen()
                     } else {
-                        ExternalDisplayPlugin.externalWindow?.setContentSize(NSSize(width: windowWidth, height: windowHeight))
+                        // 主視窗全螢幕時不可改動投影視窗。
+                        ExternalDisplayPlugin.presentWindowed(frame: frame)
+                    }
+
+                    // 主視窗已全螢幕時，AppKit 仍可能把新視窗拉進全螢幕。
+                    // 把它還原成一般視窗。
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        if fullscreen {
+                            ExternalDisplayPlugin.coverTargetScreen()
+                        } else if ExternalDisplayPlugin.mainWindowIsFullScreen() {
+                            ExternalDisplayPlugin.restoreWindowedIfNeeded()
+                            if let windowedFrame = ExternalDisplayPlugin.windowedFrame,
+                               ExternalDisplayPlugin.externalWindow?.styleMask.contains(.fullScreen) != true {
+                                ExternalDisplayPlugin.presentWindowed(frame: windowedFrame)
+                            }
+                        } else {
+                            ExternalDisplayPlugin.refreshExternalViewLayout()
+                        }
                     }
 
                     ExternalDisplayPlugin.mainViewEvents?(true)
@@ -248,6 +386,46 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
     public func windowWillClose(_: Notification) {
         ExternalDisplayPlugin.tearDownExternalSession(notifyUnplug: true, isClosing: true)
     }
+
+    public func windowDidResize(_ notification: Notification) {
+        ExternalDisplayPlugin.refreshExternalViewLayout()
+    }
+
+    public func windowDidEnterFullScreen(_ notification: Notification) {
+        if ExternalDisplayPlugin.requestedFullScreen {
+            // 明確要求全螢幕時仍避開原生全螢幕的繪製問題。
+            ExternalDisplayPlugin.coverTargetScreen()
+            return
+        }
+        if ExternalDisplayPlugin.mainWindowIsFullScreen() {
+            // 主視窗全螢幕時不可把投影視窗一起帶走。
+            ExternalDisplayPlugin.pendingRestoreAfterExit = true
+            ExternalDisplayPlugin.externalWindow?.toggleFullScreen(nil)
+            return
+        }
+        ExternalDisplayPlugin.refreshExternalViewLayout()
+    }
+
+    public func windowDidExitFullScreen(_ notification: Notification) {
+        if ExternalDisplayPlugin.pendingRestoreAfterExit {
+            ExternalDisplayPlugin.pendingRestoreAfterExit = false
+            if ExternalDisplayPlugin.requestedFullScreen {
+                ExternalDisplayPlugin.coverTargetScreen()
+            } else if let frame = ExternalDisplayPlugin.windowedFrame {
+                ExternalDisplayPlugin.presentWindowed(frame: frame)
+            }
+            return
+        }
+        ExternalDisplayPlugin.refreshExternalViewLayout()
+    }
+
+    public func windowDidChangeScreen(_ notification: Notification) {
+        if ExternalDisplayPlugin.coveringScreen {
+            ExternalDisplayPlugin.coverTargetScreen()
+        } else {
+            ExternalDisplayPlugin.refreshExternalViewLayout()
+        }
+    }
 }
 
 // 接收外部顯示頁面的命令和參數
@@ -255,7 +433,7 @@ public class ExternalDisplaySendParameters: NSObject, FlutterPlugin {
     public static func register(with registrar: any FlutterPluginRegistrar) {}
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // Without a listening main view the message is not delivered: reply false.
+        // 主畫面沒有在聽時，訊息不會送達：回覆 false。
         guard let events = ExternalDisplayPlugin.mainViewEvents else {
             result(false)
             return
@@ -295,7 +473,11 @@ public class ExternalViewHandler: NSObject, FlutterStreamHandler {
 
     // 外部顯示頁面 Flutter 的停止監控 swift 傳回的資料
     public func onCancel(withArguments arguments: Any?) -> FlutterError? {
-        ExternalDisplayPlugin.externalViewEvents = nil
+        // 全螢幕／Space 切換可能短暫 cancel 串流。外接 session 仍存活時
+        // 保留最後的 sink，歌詞等參數才不會中斷。
+        if ExternalDisplayPlugin.externalEngine == nil {
+            ExternalDisplayPlugin.externalViewEvents = nil
+        }
         return nil
     }
 }

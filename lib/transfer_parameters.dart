@@ -5,7 +5,7 @@ import 'src/shared_event_channel.dart';
 /// 傳遞參數
 final transferParameters = TransferParameters();
 
-/// Callback when parameters are received from the main view.
+/// 從主畫面收到參數時的回呼。
 typedef TransferParametersListener = void Function({
   required String action,
   dynamic value,
@@ -13,9 +13,8 @@ typedef TransferParametersListener = void Function({
 
 /// 提供 'TransferParameters' method.
 ///
-/// Use it only in the external display entrypoint (`externalDisplayMain`).
-/// All instances in that isolate share one native subscription; disposing one
-/// instance does not affect the others.
+/// 只能在外接顯示器的 entrypoint（`externalDisplayMain`）使用。
+/// 該 isolate 內所有實例共用一份原生訂閱；釋放其中一個實例不會影響其他實例。
 class TransferParameters {
   final Set<TransferParametersListener> _listeners = {};
   bool _isDisposed = false;
@@ -53,8 +52,8 @@ class TransferParameters {
   /// 是否已釋放資源
   bool get isDisposed => _isDisposed;
 
-  /// Stops this instance's listeners; the native subscription shared with the
-  /// other instances is cancelled once the last one is disposed.
+  /// 停止此實例的 listener；與其他實例共用的原生訂閱會在最後一個實例
+  /// 釋放後取消。
   ///
   /// 全域 [transferParameters] 會活到 process 結束；自行 `new` 的實例
   /// （例如外接頁）應在不再使用時呼叫此方法。
@@ -81,7 +80,7 @@ class TransferParameters {
 
   /// 監控接收參數
   ///
-  /// Listeners added after [dispose] are ignored.
+  /// [dispose] 之後加入的 listener 會被忽略。
   void addListener(TransferParametersListener listener) {
     if (!_isDisposed) {
       _listeners.add(listener);

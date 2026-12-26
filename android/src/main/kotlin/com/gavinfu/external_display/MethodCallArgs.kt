@@ -1,6 +1,6 @@
 package com.gavinfu.external_display
 
-/** Helpers for reading Flutter MethodChannel map arguments. */
+/** 讀取 Flutter MethodChannel map 參數的輔助函式。 */
 internal object MethodCallArgs {
   @Suppress("UNCHECKED_CAST")
   fun asMap(arguments: Any?): Map<String, Any?> {

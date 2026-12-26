@@ -80,7 +80,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
         }
     }
 
-    // MARK: - Connect / Disconnect
+    // MARK: - 連線／斷線
 
     /// 連接外接螢幕：iOS 27+ 走 UISceneAccessory，舊版走 UIScreen
     static func connect(call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -116,16 +116,15 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
         }
         #endif
         tearDownExternalSession(notifyUnplug: false)
-        // Answer a connect still waiting for its scene instead of dropping it.
+        // 若還有 connect 在等 scene，先回覆它，不要直接丟掉。
         completePendingConnect(false)
         return true
     }
 
-    // MARK: - iOS 27+ UISceneAccessory
+    // MARK: - iOS 27+ UISceneAccessory 路徑
 
-    // UISceneAccessory ships with the iOS 27 SDK (Xcode 27, Swift 6.4). @available is
-    // checked at run time only, so older compilers must not see this section at all;
-    // they build the UIScreen path below.
+    // UISceneAccessory 隨 iOS 27 SDK（Xcode 27、Swift 6.4）提供。@available 只在
+    // 執行時檢查，因此較舊的編譯器完全不能看到這段；它們會走下面的 UIScreen 路徑。
     #if compiler(>=6.4)
     /// iOS 27+：透過 UISceneAccessory 啟用外接非互動 scene
     @available(iOS 27.0, *)
@@ -150,7 +149,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
         // 開始新連線前先清掉舊 session
         tearDownExternalSession(notifyUnplug: false)
 
-        // A previous connect may still be waiting: answer it before replacing it.
+        // 上一次 connect 可能還在等：先回覆，再換成這次的 result。
         completePendingConnect(false)
         pendingConnectResult = result
         prepareExternalFlutterContent(routeName: routeName)
@@ -279,7 +278,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
     }
     #endif
 
-    // MARK: - Legacy UIScreen path (iOS < 27)
+    // MARK: - 舊版 UIScreen 路徑（iOS < 27）
 
     /// iOS 27 以前：直接用 UIScreen.screens[1] 建立外接 UIWindow
     static func connectWithLegacyScreen(routeName: String, result: @escaping FlutterResult) {
@@ -321,7 +320,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
         result(["height": mode.size.height, "width": mode.size.width])
     }
 
-    // MARK: - Shared helpers
+    // MARK: - 共用輔助函式
 
     /// 建立外接 FlutterEngine，並設定雙向參數通道
     static func prepareExternalFlutterContent(routeName: String) {
@@ -405,7 +404,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
     /// 尋找主畫面的 FlutterViewController（用來註冊 scene accessory）
     static func findMainFlutterViewController() -> FlutterViewController? {
         for scene in UIApplication.shared.connectedScenes {
-            // Only app scenes: the external display scene hosts the external engine's view.
+            // 只找 App scene：外接螢幕 scene 承載的是外接引擎的 view。
             guard let windowScene = scene as? UIWindowScene,
                   windowScene.session.role == .windowApplication else { continue }
             for window in windowScene.windows where window !== externalWindow {
@@ -478,7 +477,7 @@ public class ExternalDisplayPlugin: NSObject, FlutterPlugin {
     }
 }
 
-// MARK: - External scene delegate (iOS 27+)
+// MARK: - 外接 scene delegate（iOS 27+）
 
 /// 供 [UISceneAccessory.externalNonInteractive] 使用的 Scene Delegate
 @objc(ExternalDisplaySceneDelegate)
@@ -511,14 +510,14 @@ public class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// MARK: - Parameter bridge
+// MARK: - 參數橋接
 
 /// 外接畫面透過此 plugin 把參數送回主畫面
 public class ExternalDisplaySendParameters: NSObject, FlutterPlugin {
     public static func register(with registrar: any FlutterPluginRegistrar) {}
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // Without a listening main view the message is not delivered: reply false.
+        // 主畫面沒有在聽時，訊息不會送達：回覆 false。
         guard let events = ExternalDisplayPlugin.mainViewEvents else {
             result(false)
             return
@@ -528,7 +527,7 @@ public class ExternalDisplaySendParameters: NSObject, FlutterPlugin {
     }
 }
 
-// MARK: - Main view stream
+// MARK: - 主畫面串流
 
 /// 主畫面監聽外接螢幕插拔狀態的 EventChannel handler
 public class MainViewHandler: NSObject, FlutterStreamHandler {
@@ -593,7 +592,7 @@ public class MainViewHandler: NSObject, FlutterStreamHandler {
     }
 }
 
-// MARK: - External view stream
+// MARK: - 外接畫面串流
 
 /// 外接畫面接收參數的 EventChannel handler；開始 listen 時代表參數通道已就緒
 public class ExternalViewHandler: NSObject, FlutterStreamHandler {

@@ -79,13 +79,13 @@ void main() {
     messenger.setMockStreamHandler(receiveParametersListener, null);
   });
 
-  // Sends [event] from the mocked native side and lets it reach the listeners.
+  // 從模擬的原生端送出 [event]，並讓它傳到 listener。
   Future<void> emitMonitorEvent(Object? event) async {
     monitorEvents!.success(event);
     await pumpEventQueue();
   }
 
-  // Collects errors sent to FlutterError.reportError for the current test.
+  // 收集目前測試裡送到 FlutterError.reportError 的錯誤。
   List<FlutterErrorDetails> captureFlutterErrors() {
     final errors = <FlutterErrorDetails>[];
     final previous = FlutterError.onError;
@@ -213,7 +213,7 @@ void main() {
       addTearDown(third.dispose);
       final events = <bool>[];
       third.addStatusListener(events.add);
-      // The native side reports the plug state again after each listen.
+      // 原生端會在每次 listen 後再次回報插拔狀態。
       await emitMonitorEvent(true);
 
       expect(events, [true]);
@@ -314,10 +314,10 @@ void main() {
 
       expect(second.isPlugging, isFalse);
       expect(second.isConnected, isFalse);
-      // The resolution belongs to the instance that connected.
+      // 解析度屬於呼叫 connect 的那個實例。
       expect(first.isConnected, isTrue);
 
-      // The native side reports the plug state again after the new listen.
+      // 新的 listen 之後，原生端會再次回報插拔狀態。
       await emitMonitorEvent(true);
 
       expect(second.isPlugging, isTrue);
@@ -450,8 +450,7 @@ void main() {
       expect(await display.connect(), isTrue);
       events.clear();
 
-      // A native side that ends a session while the display stays attached
-      // reports false and the current plug state without a gap.
+      // 原生端在顯示器仍插著時結束 session，會連續送出 false 與目前插拔狀態。
       monitorEvents!.success(false);
       monitorEvents!.success(true);
       await pumpEventQueue();
@@ -480,8 +479,7 @@ void main() {
   group('unplug during connect', () {
     const size = <String, double>{'width': 1920, 'height': 1080};
 
-    // Makes the mocked native connect wait until the returned completer is
-    // completed; the other methods keep the default answers.
+    // 讓模擬的原生 connect 等到回傳的 completer 完成；其他方法維持預設回覆。
     Completer<Object?> gateConnect() {
       final gate = Completer<Object?>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -517,12 +515,11 @@ void main() {
       final display = ExternalDisplay();
       addTearDown(display.dispose);
       await emitMonitorEvent(true);
-      // The engine runs a native-to-Dart message into Dart at once
-      // (fml::TaskRunner::RunNowAndFlushMessages) but posts a method result
-      // as a later task (PostCompletion): the session ended right after the
-      // native side answered connect, yet Dart sees the false first. Model
-      // both: dispatch the event directly, without the extra microtask hop of
-      // the mock event sink, and answer from a later task.
+      // 引擎會立刻把原生到 Dart 的訊息送進 Dart
+      // （fml::TaskRunner::RunNowAndFlushMessages），但 method result 會以
+      // 稍後的 task 送出（PostCompletion）：session 在原生端回覆 connect
+      // 後立刻結束，Dart 卻先看到 false。兩邊都模擬：直接派送事件，
+      // 不經過 mock event sink 多一層 microtask，再從稍後的 task 回覆。
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(displayController,
@@ -551,7 +548,7 @@ void main() {
 
       final connecting = display.connect();
       await pumpEventQueue();
-      // A plug event that is not an unplug changes nothing.
+      // 不是拔除的插入事件不會改變任何狀態。
       await emitMonitorEvent(true);
       gate.complete(size);
 
@@ -601,12 +598,12 @@ void main() {
 
       expect(await connecting, isFalse);
       expect(first.isConnected, isFalse);
-      // What an unplug already did to the other instance: nothing more.
+      // 拔除已經對另一個實例做過的事：不再多做。
       expect(second.isConnected, isFalse);
       expect(second.resolution, isNull);
       expect(second.isPlugging, isFalse);
 
-      // Its next connect, with no false during it, succeeds.
+      // 它下一次 connect、期間沒有 false，會成功。
       final secondGate = gateConnect();
       final secondConnecting = second.connect();
       await pumpEventQueue();
@@ -671,7 +668,7 @@ void main() {
         isFalse,
       );
       expect(await display.sendParameters(action: 'ping'), isFalse);
-      // A platform message on the channel finds no handler to deliver it.
+      // 通道上的平台訊息找不到 handler 可送達。
       await messenger.handlePlatformMessage(
         monitorStateListener.name,
         monitorStateListener.codec.encodeSuccessEnvelope(true),

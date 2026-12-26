@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:external_display/transfer_parameters.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Function to generate route for external display view
+/// 產生外接顯示器畫面 route 的函式
 Route<dynamic> generateRoute(RouteSettings settings) {
   return MaterialPageRoute(
     builder: (_) => ExternalDisplayPage(routeName: settings.name),
   );
 }
 
-/// Owns [TransferParameters] and disposes it with the page lifecycle.
+/// 持有 [TransferParameters]，並隨頁面生命週期釋放。
 class ExternalDisplayPage extends StatefulWidget {
-  /// Creates an external display page for [routeName].
+  /// 為 [routeName] 建立外接顯示器頁面。
   const ExternalDisplayPage({super.key, this.routeName});
 
-  /// The route name shown on this page.
+  /// 此頁顯示的 route 名稱。
   final String? routeName;
 
   @override

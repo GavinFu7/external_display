@@ -3,13 +3,13 @@ import 'package:external_display/external_display.dart';
 import 'external_display.dart';
 
 void main() {
-  // Entry point of the main app
+  // 主程式的進入點
   runApp(const MyApp());
 }
 
 @pragma('vm:entry-point')
 void externalDisplayMain() {
-  // Entry point for the external display window
+  // 外接顯示器視窗的進入點
   runApp(const MaterialApp(onGenerateRoute: generateRoute));
 }
 
@@ -18,7 +18,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Set Home as the main page
+    // 以 Home 作為主頁
     return const MaterialApp(home: Home());
   }
 }
@@ -31,11 +31,11 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  List<String> screens = []; // screen info
-  String state = "Unplug"; // External display state
-  String resolution = ""; // External display resolution
+  List<String> screens = []; // 螢幕資訊
+  String state = "Unplug"; // 外接顯示器狀態
+  String resolution = ""; // 外接顯示器解析度
 
-  // Callback when external display status changes
+  // 外接顯示器狀態變更時的回呼
   void onDisplayChange(bool connecting) {
     if (connecting) {
       setState(() {
@@ -49,7 +49,7 @@ class _HomeState extends State<Home> {
     }
   }
 
-  // Callback for receiving parameters from external display
+  // 從外接顯示器接收參數的回呼
   void receiveParameterListener({required String action, dynamic value}) {
     debugPrint("Main View receive parameter action: $action");
     debugPrint("Main View receive parameter value: $value");
@@ -81,17 +81,17 @@ class _HomeState extends State<Home> {
         body: Container(
           color: Colors.white,
           child: Column(children: [
-            // Show external display state
+            // 顯示外接顯示器狀態
             Container(
                 height: 70,
                 alignment: Alignment.center,
                 child: Text("External Monitor is $state")),
-            // Show screen info
+            // 顯示螢幕資訊
             Container(
                 height: 70,
                 alignment: Alignment.center,
                 child: Text(screens.join(", "))),
-            // Button to get screen info
+            // 取得螢幕資訊的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
@@ -106,7 +106,7 @@ class _HomeState extends State<Home> {
                   },
                   child: const Text("Get Screen")),
             ),
-            // Button to create external display window
+            // 建立外接顯示器視窗的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
@@ -120,7 +120,7 @@ class _HomeState extends State<Home> {
                   },
                   child: const Text("Create window")),
             ),
-            // Button to connect to external display and send parameters
+            // 連接外接顯示器並傳送參數的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
@@ -156,7 +156,7 @@ class _HomeState extends State<Home> {
                   },
                   child: const Text("Connect")),
             ),
-            // Button to connect to external display with routeName
+            // 用 routeName 連接外接顯示器的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
@@ -176,7 +176,7 @@ class _HomeState extends State<Home> {
                   },
                   child: const Text("Connect with route")),
             ),
-            // Button to transfer parameters
+            // 傳送參數的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
@@ -191,7 +191,7 @@ class _HomeState extends State<Home> {
                   },
                   child: const Text("Transfer parameters")),
             ),
-            // Show resolution
+            // 顯示解析度
             Container(
                 height: 70,
                 alignment: Alignment.center,

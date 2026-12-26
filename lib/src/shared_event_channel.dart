@@ -3,31 +3,27 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Whether the plugin has a native side on the current platform.
+/// 目前平台是否有原生端實作。
 ///
-/// Read on every call, so tests can set [debugDefaultTargetPlatformOverride].
+/// 每次呼叫都會重新讀取，因此測試可以設定 [debugDefaultTargetPlatformOverride]。
 bool get isSupportedPlatform =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS);
 
-/// One subscription to an [EventChannel], shared by every attached member in
-/// this isolate.
+/// 同一個 isolate 內所有已掛上的成員共用的一份 [EventChannel] 訂閱。
 ///
-/// [EventChannel.receiveBroadcastStream] installs the channel's message
-/// handler on each listen, and removes it and cancels the native stream on
-/// any cancel. Separate subscriptions to one channel therefore steal each
-/// other's events, and cancelling one of them silences all of them.
+/// [EventChannel.receiveBroadcastStream] 每次 listen 都會安裝通道的訊息
+/// handler，任一 cancel 則會移除 handler 並取消原生串流。因此對同一個通道
+/// 分開訂閱會互相搶事件，取消其中一份會讓全部都靜音。
 ///
-/// If the platform rejects the first `listen`, Flutter reports the error
-/// itself and the subscription is not retried while a member stays attached.
+/// 若平台拒絕第一次 `listen`，Flutter 會自行回報錯誤，且在仍有成員掛著時
+/// 不會重試訂閱。
 class SharedEventChannel<T extends Object> {
-  /// Creates a shared subscription to a channel that passes every event to
-  /// the given callback.
+  /// 建立共用訂閱，並把每個事件交給指定的 callback。
   ///
-  /// `onStop` runs each time the native subscription is cancelled after the
-  /// last member was detached.
+  /// 最後一個成員卸下後、原生訂閱被取消時，會執行 `onStop`。
   SharedEventChannel(this._channel, this._onEvent, {this._onStop});
 
   final EventChannel _channel;
@@ -36,16 +32,16 @@ class SharedEventChannel<T extends Object> {
   final Set<T> _members = <T>{};
   StreamSubscription<dynamic>? _subscription;
 
-  /// A copy of the attached members, safe to iterate while members change.
+  /// 已掛上成員的副本，成員變動時仍可安全走訪。
   List<T> get members => List<T>.of(_members);
 
-  /// Attaches [member], starting the native subscription for the first one.
+  /// 掛上 [member]；第一個成員會啟動原生訂閱。
   void attach(T member) {
     _members.add(member);
     _subscription ??= _channel.receiveBroadcastStream().listen(_onEvent);
   }
 
-  /// Detaches [member], cancelling the native subscription after the last one.
+  /// 卸下 [member]；最後一個卸下後取消原生訂閱。
   void detach(T member) {
     if (_members.remove(member) && _members.isEmpty) {
       _subscription?.cancel();
@@ -55,12 +51,12 @@ class SharedEventChannel<T extends Object> {
   }
 }
 
-/// Calls [notify] for every listener in a copy of [listeners].
+/// 對 [listeners] 的副本逐一呼叫 [notify]。
 ///
-/// As in [ChangeNotifier.notifyListeners], a listener removed by an earlier
-/// one is skipped, and an exception thrown by a listener is reported to
-/// [FlutterError.reportError] without stopping the others. [description]
-/// names the listeners in that report.
+/// 與 [ChangeNotifier.notifyListeners] 相同：較早的 listener 若移除了後面
+/// 的 listener，被移除者會被跳過；listener 丟出的例外會送到
+/// [FlutterError.reportError]，且不會中斷其餘 listener。[description] 是
+/// 回報時用來指稱這些 listener 的名稱。
 void notifyEach<L>(
   Set<L> listeners,
   void Function(L listener) notify,

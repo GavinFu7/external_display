@@ -47,7 +47,7 @@ void main() {
     messenger.setMockStreamHandler(receiveParametersListener, null);
   });
 
-  // Sends [action] from the mocked native side and lets it reach the listeners.
+  // 從模擬的原生端送出 [action]，並讓它傳到 listener。
   Future<void> emit(Object? action, [Object? value]) async {
     receiverEvents!.success(<String, Object?>{
       'action': action,
@@ -56,7 +56,7 @@ void main() {
     await pumpEventQueue();
   }
 
-  // Collects errors sent to FlutterError.reportError for the current test.
+  // 收集目前測試裡送到 FlutterError.reportError 的錯誤。
   List<FlutterErrorDetails> captureFlutterErrors() {
     final errors = <FlutterErrorDetails>[];
     final previous = FlutterError.onError;
@@ -65,7 +65,7 @@ void main() {
     return errors;
   }
 
-  // Returns a listener that records each action it receives in [actions].
+  // 回傳會把收到的每個 action 記到 [actions] 的 listener。
   TransferParametersListener recordInto(List<String> actions) =>
       ({required String action, dynamic value}) => actions.add(action);
 
@@ -215,7 +215,7 @@ void main() {
       transfer.addListener(recordInto(actions));
 
       expect(await transfer.sendParameters(action: 'ping'), isFalse);
-      // A platform message on the channel finds no handler to deliver it.
+      // 通道上的平台訊息找不到 handler 可送達。
       await messenger.handlePlatformMessage(
         receiveParametersListener.name,
         receiveParametersListener.codec.encodeSuccessEnvelope(<String, Object?>{
