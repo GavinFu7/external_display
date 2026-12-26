@@ -47,7 +47,9 @@ void main() {
       ),
     );
 
-    messenger.setMockMethodCallHandler(displayController, (MethodCall call) async {
+    messenger.setMockMethodCallHandler(displayController, (
+      MethodCall call,
+    ) async {
       displayCalls.add(call);
       switch (call.method) {
         case 'getScreen':
@@ -64,7 +66,9 @@ void main() {
       return null;
     });
 
-    messenger.setMockMethodCallHandler(sendParametersChannel, (MethodCall call) async {
+    messenger.setMockMethodCallHandler(sendParametersChannel, (
+      MethodCall call,
+    ) async {
       sendParameterCalls.add(call);
       return true;
     });
@@ -112,10 +116,10 @@ void main() {
     );
     expect(display.resolution, const Size(1920, 1080));
     expect(displayCalls.single.method, 'connect');
-    expect(
-      displayCalls.single.arguments,
-      {'routeName': 'externalView', 'targetScreen': 2},
-    );
+    expect(displayCalls.single.arguments, {
+      'routeName': 'externalView',
+      'targetScreen': 2,
+    });
   });
 
   test('disconnect clears resolution', () async {
@@ -147,23 +151,23 @@ void main() {
     expect(display.isDisposed, isTrue);
   });
 
-  test('TransferParameters sendParameters uses sendParameters channel', () async {
-    final transfer = TransferParameters();
-    addTearDown(transfer.dispose);
+  test(
+    'TransferParameters sendParameters uses sendParameters channel',
+    () async {
+      final transfer = TransferParameters();
+      addTearDown(transfer.dispose);
 
-    expect(
-      await transfer.sendParameters(action: 'ping', value: {'ok': true}),
-      isTrue,
-    );
-    expect(sendParameterCalls.single.method, 'sendParameters');
-    expect(
-      sendParameterCalls.single.arguments,
-      {
+      expect(
+        await transfer.sendParameters(action: 'ping', value: {'ok': true}),
+        isTrue,
+      );
+      expect(sendParameterCalls.single.method, 'sendParameters');
+      expect(sendParameterCalls.single.arguments, {
         'action': 'ping',
         'value': {'ok': true},
-      },
-    );
-  });
+      });
+    },
+  );
 
   group('shared subscription', () {
     test('two instances both receive a plug event', () async {
@@ -197,28 +201,30 @@ void main() {
       expect(monitorCancels, 0);
     });
 
-    test('disposing the last instance cancels once; a new one listens again',
-        () async {
-      final first = ExternalDisplay();
-      addTearDown(first.dispose);
-      final second = ExternalDisplay();
-      addTearDown(second.dispose);
-      await emitMonitorEvent(true);
-      first.dispose();
-      second.dispose();
-      await pumpEventQueue();
-      expect(monitorCancels, 1);
+    test(
+      'disposing the last instance cancels once; a new one listens again',
+      () async {
+        final first = ExternalDisplay();
+        addTearDown(first.dispose);
+        final second = ExternalDisplay();
+        addTearDown(second.dispose);
+        await emitMonitorEvent(true);
+        first.dispose();
+        second.dispose();
+        await pumpEventQueue();
+        expect(monitorCancels, 1);
 
-      final third = ExternalDisplay();
-      addTearDown(third.dispose);
-      final events = <bool>[];
-      third.addStatusListener(events.add);
-      // 原生端會在每次 listen 後再次回報插拔狀態。
-      await emitMonitorEvent(true);
+        final third = ExternalDisplay();
+        addTearDown(third.dispose);
+        final events = <bool>[];
+        third.addStatusListener(events.add);
+        // 原生端會在每次 listen 後再次回報插拔狀態。
+        await emitMonitorEvent(true);
 
-      expect(events, [true]);
-      expect(monitorListens, 2);
-    });
+        expect(events, [true]);
+        expect(monitorListens, 2);
+      },
+    );
 
     test('an instance created while plugged reports isPlugging', () async {
       final first = ExternalDisplay();
@@ -249,56 +255,62 @@ void main() {
       expect(firstEvents, [true]);
     });
 
-    test('two instances created while plugged each get exactly one true',
-        () async {
-      final first = ExternalDisplay();
-      addTearDown(first.dispose);
-      final firstEvents = <bool>[];
-      first.addStatusListener(firstEvents.add);
-      await emitMonitorEvent(true);
+    test(
+      'two instances created while plugged each get exactly one true',
+      () async {
+        final first = ExternalDisplay();
+        addTearDown(first.dispose);
+        final firstEvents = <bool>[];
+        first.addStatusListener(firstEvents.add);
+        await emitMonitorEvent(true);
 
-      final second = ExternalDisplay();
-      addTearDown(second.dispose);
-      final third = ExternalDisplay();
-      addTearDown(third.dispose);
-      final secondEvents = <bool>[];
-      final thirdEvents = <bool>[];
-      second.addStatusListener(secondEvents.add);
-      third.addStatusListener(thirdEvents.add);
-      await pumpEventQueue();
+        final second = ExternalDisplay();
+        addTearDown(second.dispose);
+        final third = ExternalDisplay();
+        addTearDown(third.dispose);
+        final secondEvents = <bool>[];
+        final thirdEvents = <bool>[];
+        second.addStatusListener(secondEvents.add);
+        third.addStatusListener(thirdEvents.add);
+        await pumpEventQueue();
 
-      expect(secondEvents, [true]);
-      expect(thirdEvents, [true]);
-      expect(firstEvents, [true]);
-    });
+        expect(secondEvents, [true]);
+        expect(thirdEvents, [true]);
+        expect(firstEvents, [true]);
+      },
+    );
 
-    test('an instance disposed before its initial true never gets it',
-        () async {
-      final first = ExternalDisplay();
-      addTearDown(first.dispose);
-      await emitMonitorEvent(true);
+    test(
+      'an instance disposed before its initial true never gets it',
+      () async {
+        final first = ExternalDisplay();
+        addTearDown(first.dispose);
+        await emitMonitorEvent(true);
 
-      final second = ExternalDisplay();
-      final secondEvents = <bool>[];
-      second.addStatusListener(secondEvents.add);
-      second.dispose();
-      await pumpEventQueue();
+        final second = ExternalDisplay();
+        final secondEvents = <bool>[];
+        second.addStatusListener(secondEvents.add);
+        second.dispose();
+        await pumpEventQueue();
 
-      expect(secondEvents, isEmpty);
-    });
+        expect(secondEvents, isEmpty);
+      },
+    );
 
-    test('the first instance gets one true from the native initial event',
-        () async {
-      final display = ExternalDisplay();
-      addTearDown(display.dispose);
-      final events = <bool>[];
-      display.addStatusListener(events.add);
+    test(
+      'the first instance gets one true from the native initial event',
+      () async {
+        final display = ExternalDisplay();
+        addTearDown(display.dispose);
+        final events = <bool>[];
+        display.addStatusListener(events.add);
 
-      await emitMonitorEvent(true);
-      await pumpEventQueue();
+        await emitMonitorEvent(true);
+        await pumpEventQueue();
 
-      expect(events, [true]);
-    });
+        expect(events, [true]);
+      },
+    );
 
     test('disposing the last instance forgets the plug state', () async {
       final first = ExternalDisplay();
@@ -326,22 +338,24 @@ void main() {
   });
 
   group('dispatch', () {
-    test('a status listener removing itself does not stop the next one',
-        () async {
-      final display = ExternalDisplay();
-      addTearDown(display.dispose);
-      final calls = <String>[];
-      void first(bool connecting) {
-        calls.add('first');
-        display.removeStatusListener(first);
-      }
+    test(
+      'a status listener removing itself does not stop the next one',
+      () async {
+        final display = ExternalDisplay();
+        addTearDown(display.dispose);
+        final calls = <String>[];
+        void first(bool connecting) {
+          calls.add('first');
+          display.removeStatusListener(first);
+        }
 
-      display.addStatusListener(first);
-      display.addStatusListener((connecting) => calls.add('second'));
-      await emitMonitorEvent(true);
+        display.addStatusListener(first);
+        display.addStatusListener((connecting) => calls.add('second'));
+        await emitMonitorEvent(true);
 
-      expect(calls, ['first', 'second']);
-    });
+        expect(calls, ['first', 'second']);
+      },
+    );
 
     test('a listener removed by an earlier listener is not called', () async {
       final display = ExternalDisplay();
@@ -359,30 +373,39 @@ void main() {
       expect(calls, ['first']);
     });
 
-    test('a throwing listener is reported and does not stop the next one',
-        () async {
-      final errors = captureFlutterErrors();
-      final display = ExternalDisplay();
-      addTearDown(display.dispose);
-      final events = <bool>[];
-      final parameters = <String>[];
-      display.addStatusListener((connecting) => throw StateError('status'));
-      display.addStatusListener(events.add);
-      display.addReceiveParameterListener(
-          ({required String action, dynamic value}) => throw StateError(action));
-      display.addReceiveParameterListener(
-          ({required String action, dynamic value}) => parameters.add(action));
+    test(
+      'a throwing listener is reported and does not stop the next one',
+      () async {
+        final errors = captureFlutterErrors();
+        final display = ExternalDisplay();
+        addTearDown(display.dispose);
+        final events = <bool>[];
+        final parameters = <String>[];
+        display.addStatusListener((connecting) => throw StateError('status'));
+        display.addStatusListener(events.add);
+        display.addReceiveParameterListener(
+          ({required String action, dynamic value}) => throw StateError(action),
+        );
+        display.addReceiveParameterListener(
+          ({required String action, dynamic value}) => parameters.add(action),
+        );
 
-      await emitMonitorEvent(true);
-      await emitMonitorEvent(<String, Object?>{'action': 'ping'});
+        await emitMonitorEvent(true);
+        await emitMonitorEvent(<String, Object?>{'action': 'ping'});
 
-      expect(events, [true]);
-      expect(parameters, ['ping']);
-      expect(errors, hasLength(2));
-      expect(errors.map((error) => error.library),
-          everyElement('external_display'));
-      expect(errors.map((error) => error.exception), everyElement(isStateError));
-    });
+        expect(events, [true]);
+        expect(parameters, ['ping']);
+        expect(errors, hasLength(2));
+        expect(
+          errors.map((error) => error.library),
+          everyElement('external_display'),
+        );
+        expect(
+          errors.map((error) => error.exception),
+          everyElement(isStateError),
+        );
+      },
+    );
 
     test('a parameter event without a String action is ignored', () async {
       final errors = captureFlutterErrors();
@@ -390,7 +413,8 @@ void main() {
       addTearDown(display.dispose);
       final received = <Object?>[];
       display.addReceiveParameterListener(
-          ({required String action, dynamic value}) => received.add(value));
+        ({required String action, dynamic value}) => received.add(value),
+      );
 
       await emitMonitorEvent(<String, Object?>{'action': null, 'value': 1});
       await emitMonitorEvent(<String, Object?>{'action': 7, 'value': 2});
@@ -402,25 +426,27 @@ void main() {
   });
 
   group('connection state', () {
-    test('connect sets resolution and isConnected on that instance only',
-        () async {
-      final first = ExternalDisplay();
-      addTearDown(first.dispose);
-      final second = ExternalDisplay();
-      addTearDown(second.dispose);
+    test(
+      'connect sets resolution and isConnected on that instance only',
+      () async {
+        final first = ExternalDisplay();
+        addTearDown(first.dispose);
+        final second = ExternalDisplay();
+        addTearDown(second.dispose);
 
-      expect(await first.connect(), isTrue);
+        expect(await first.connect(), isTrue);
 
-      expect(first.isConnected, isTrue);
-      expect(first.resolution, const Size(1920, 1080));
-      expect(second.isConnected, isFalse);
-      expect(second.resolution, isNull);
+        expect(first.isConnected, isTrue);
+        expect(first.resolution, const Size(1920, 1080));
+        expect(second.isConnected, isFalse);
+        expect(second.resolution, isNull);
 
-      expect(await second.disconnect(), isTrue);
+        expect(await second.disconnect(), isTrue);
 
-      expect(first.isConnected, isTrue);
-      expect(first.resolution, const Size(1920, 1080));
-    });
+        expect(first.isConnected, isTrue);
+        expect(first.resolution, const Size(1920, 1080));
+      },
+    );
 
     test('an unplug clears the resolution of every live instance', () async {
       final first = ExternalDisplay();
@@ -440,25 +466,27 @@ void main() {
       expect(second.isPlugging, isFalse);
     });
 
-    test('false then true back to back ends the connection, stays plugged',
-        () async {
-      final display = ExternalDisplay();
-      addTearDown(display.dispose);
-      final events = <bool>[];
-      display.addStatusListener(events.add);
-      await emitMonitorEvent(true);
-      expect(await display.connect(), isTrue);
-      events.clear();
+    test(
+      'false then true back to back ends the connection, stays plugged',
+      () async {
+        final display = ExternalDisplay();
+        addTearDown(display.dispose);
+        final events = <bool>[];
+        display.addStatusListener(events.add);
+        await emitMonitorEvent(true);
+        expect(await display.connect(), isTrue);
+        events.clear();
 
-      // 原生端在顯示器仍插著時結束 session，會連續送出 false 與目前插拔狀態。
-      monitorEvents!.success(false);
-      monitorEvents!.success(true);
-      await pumpEventQueue();
+        // 原生端在顯示器仍插著時結束 session，會連續送出 false 與目前插拔狀態。
+        monitorEvents!.success(false);
+        monitorEvents!.success(true);
+        await pumpEventQueue();
 
-      expect(events, [false, true]);
-      expect(display.isConnected, isFalse);
-      expect(display.isPlugging, isTrue);
-    });
+        expect(events, [false, true]);
+        expect(display.isConnected, isFalse);
+        expect(display.isPlugging, isTrue);
+      },
+    );
 
     test('disconnect and destroyWindow clear isConnected', () async {
       final display = ExternalDisplay();
@@ -484,12 +512,12 @@ void main() {
       final gate = Completer<Object?>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(displayController, (MethodCall call) async {
-        displayCalls.add(call);
-        if (call.method == 'connect') {
-          return gate.future;
-        }
-        return call.method == 'disconnect' ? true : null;
-      });
+            displayCalls.add(call);
+            if (call.method == 'connect') {
+              return gate.future;
+            }
+            return call.method == 'disconnect' ? true : null;
+          });
       return gate;
     }
 
@@ -510,35 +538,38 @@ void main() {
       expect(display.resolution, isNull);
     });
 
-    test('a false sent right before the answer, as on iOS, makes it fail',
-        () async {
-      final display = ExternalDisplay();
-      addTearDown(display.dispose);
-      await emitMonitorEvent(true);
-      // 引擎會立刻把原生到 Dart 的訊息送進 Dart
-      // （fml::TaskRunner::RunNowAndFlushMessages），但 method result 會以
-      // 稍後的 task 送出（PostCompletion）：session 在原生端回覆 connect
-      // 後立刻結束，Dart 卻先看到 false。兩邊都模擬：直接派送事件，
-      // 不經過 mock event sink 多一層 microtask，再從稍後的 task 回覆。
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(displayController,
-          (MethodCall call) async {
-        if (call.method == 'connect') {
-          messenger.handlePlatformMessage(
-            monitorStateListener.name,
-            monitorStateListener.codec.encodeSuccessEnvelope(false),
-            null,
-          );
-          return Future<Object?>(() => size);
-        }
-        return null;
-      });
+    test(
+      'a false sent right before the answer, as on iOS, makes it fail',
+      () async {
+        final display = ExternalDisplay();
+        addTearDown(display.dispose);
+        await emitMonitorEvent(true);
+        // 引擎會立刻把原生到 Dart 的訊息送進 Dart
+        // （fml::TaskRunner::RunNowAndFlushMessages），但 method result 會以
+        // 稍後的 task 送出（PostCompletion）：session 在原生端回覆 connect
+        // 後立刻結束，Dart 卻先看到 false。兩邊都模擬：直接派送事件，
+        // 不經過 mock event sink 多一層 microtask，再從稍後的 task 回覆。
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(displayController, (
+          MethodCall call,
+        ) async {
+          if (call.method == 'connect') {
+            messenger.handlePlatformMessage(
+              monitorStateListener.name,
+              monitorStateListener.codec.encodeSuccessEnvelope(false),
+              null,
+            );
+            return Future<Object?>(() => size);
+          }
+          return null;
+        });
 
-      expect(await display.connect(), isFalse);
-      expect(display.isConnected, isFalse);
-      expect(display.resolution, isNull);
-    });
+        expect(await display.connect(), isFalse);
+        expect(display.isConnected, isFalse);
+        expect(display.resolution, isNull);
+      },
+    );
 
     test('no false during the call keeps the success', () async {
       final display = ExternalDisplay();
@@ -557,8 +588,7 @@ void main() {
       expect(display.resolution, const Size(1920, 1080));
     });
 
-    test('a false before the call starts does not touch its success',
-        () async {
+    test('a false before the call starts does not touch its success', () async {
       final display = ExternalDisplay();
       addTearDown(display.dispose);
       await emitMonitorEvent(true);
@@ -581,55 +611,59 @@ void main() {
       expect(display.resolution, isNull);
     });
 
-    test('a false during one instance\'s connect leaves another as today',
-        () async {
-      final first = ExternalDisplay();
-      addTearDown(first.dispose);
-      final second = ExternalDisplay();
-      addTearDown(second.dispose);
-      await emitMonitorEvent(true);
-      expect(await second.connect(), isTrue);
-      final gate = gateConnect();
+    test(
+      'a false during one instance\'s connect leaves another as today',
+      () async {
+        final first = ExternalDisplay();
+        addTearDown(first.dispose);
+        final second = ExternalDisplay();
+        addTearDown(second.dispose);
+        await emitMonitorEvent(true);
+        expect(await second.connect(), isTrue);
+        final gate = gateConnect();
 
-      final connecting = first.connect();
-      await pumpEventQueue();
-      await emitMonitorEvent(false);
-      gate.complete(size);
+        final connecting = first.connect();
+        await pumpEventQueue();
+        await emitMonitorEvent(false);
+        gate.complete(size);
 
-      expect(await connecting, isFalse);
-      expect(first.isConnected, isFalse);
-      // 拔除已經對另一個實例做過的事：不再多做。
-      expect(second.isConnected, isFalse);
-      expect(second.resolution, isNull);
-      expect(second.isPlugging, isFalse);
+        expect(await connecting, isFalse);
+        expect(first.isConnected, isFalse);
+        // 拔除已經對另一個實例做過的事：不再多做。
+        expect(second.isConnected, isFalse);
+        expect(second.resolution, isNull);
+        expect(second.isPlugging, isFalse);
 
-      // 它下一次 connect、期間沒有 false，會成功。
-      final secondGate = gateConnect();
-      final secondConnecting = second.connect();
-      await pumpEventQueue();
-      secondGate.complete(size);
-      expect(await secondConnecting, isTrue);
-      expect(second.isConnected, isTrue);
-      expect(first.isConnected, isFalse);
-    });
+        // 它下一次 connect、期間沒有 false，會成功。
+        final secondGate = gateConnect();
+        final secondConnecting = second.connect();
+        await pumpEventQueue();
+        secondGate.complete(size);
+        expect(await secondConnecting, isTrue);
+        expect(second.isConnected, isTrue);
+        expect(first.isConnected, isFalse);
+      },
+    );
   });
 
   group('after dispose', () {
-    test('adding a listener is ignored and methods still use the channel',
-        () async {
-      final display = ExternalDisplay();
-      display.dispose();
-      void status(bool connecting) {}
-      void parameter({required String action, dynamic value}) {}
+    test(
+      'adding a listener is ignored and methods still use the channel',
+      () async {
+        final display = ExternalDisplay();
+        display.dispose();
+        void status(bool connecting) {}
+        void parameter({required String action, dynamic value}) {}
 
-      display.addStatusListener(status);
-      display.addReceiveParameterListener(parameter);
+        display.addStatusListener(status);
+        display.addReceiveParameterListener(parameter);
 
-      expect(display.removeStatusListener(status), isFalse);
-      expect(display.removeReceiveParameterListener(parameter), isFalse);
-      expect(await display.getScreen(), ['1. Screen A [1920x1080]']);
-      expect(displayCalls.single.method, 'getScreen');
-    });
+        expect(display.removeStatusListener(status), isFalse);
+        expect(display.removeReceiveParameterListener(parameter), isFalse);
+        expect(await display.getScreen(), ['1. Screen A [1920x1080]']);
+        expect(displayCalls.single.method, 'getScreen');
+      },
+    );
   });
 
   group('unsupported platform', () {
@@ -651,7 +685,8 @@ void main() {
       final events = <Object?>[];
       display.addStatusListener(events.add);
       display.addReceiveParameterListener(
-          ({required String action, dynamic value}) => events.add(action));
+        ({required String action, dynamic value}) => events.add(action),
+      );
       var readyCalls = 0;
       var errorCalls = 0;
 

@@ -6,10 +6,8 @@ import 'src/shared_event_channel.dart';
 final transferParameters = TransferParameters();
 
 /// 從主畫面收到參數時的回呼。
-typedef TransferParametersListener = void Function({
-  required String action,
-  dynamic value,
-});
+typedef TransferParametersListener =
+    void Function({required String action, dynamic value});
 
 /// 提供 'TransferParameters' method.
 ///
@@ -19,12 +17,15 @@ class TransferParameters {
   final Set<TransferParametersListener> _listeners = {};
   bool _isDisposed = false;
 
-  static const EventChannel _receiveParametersListener =
-      EventChannel('receiveParametersListener');
+  static const EventChannel _receiveParametersListener = EventChannel(
+    'receiveParametersListener',
+  );
   static const MethodChannel _sendParameters = MethodChannel('sendParameters');
   static final SharedEventChannel<TransferParameters> _receiver =
       SharedEventChannel<TransferParameters>(
-          _receiveParametersListener, _onReceiveEvent);
+        _receiveParametersListener,
+        _onReceiveEvent,
+      );
 
   /// 初始化 TransferParameters class
   TransferParameters() {
@@ -43,9 +44,11 @@ class TransferParameters {
       return;
     }
     for (final transfer in _receiver.members) {
-      notifyEach(transfer._listeners,
-          (listener) => listener(action: action, value: event["value"]),
-          'a TransferParameters listener');
+      notifyEach(
+        transfer._listeners,
+        (listener) => listener(action: action, value: event["value"]),
+        'a TransferParameters listener',
+      );
     }
   }
 

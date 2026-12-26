@@ -29,7 +29,9 @@ class _ExternalDisplayPageState extends State<ExternalDisplayPage> {
     debugPrint("External View receive parameter value: $value");
 
     _transferParameters.sendParameters(
-        action: "sendParameters", value: "form external view");
+      action: "sendParameters",
+      value: "form external view",
+    );
   }
 
   @override
@@ -54,7 +56,12 @@ class _ExternalDisplayPageState extends State<ExternalDisplayPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(child: Text('The route name is: ${widget.routeName}', style: const TextStyle(fontSize: 50, fontWeight: FontWeight.bold))),
+      body: Center(
+        child: Text(
+          'The route name is: ${widget.routeName}',
+          style: const TextStyle(fontSize: 50, fontWeight: FontWeight.bold),
+        ),
+      ),
     );
   }
 }

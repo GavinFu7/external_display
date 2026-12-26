@@ -10,10 +10,8 @@ final externalDisplay = ExternalDisplay();
 typedef ExternalDisplayStatusListener = void Function(bool connecting);
 
 /// 從外接畫面收到參數時的回呼。
-typedef ExternalDisplayParameterListener = void Function({
-  required String action,
-  dynamic value,
-});
+typedef ExternalDisplayParameterListener =
+    void Function({required String action, dynamic value});
 
 /// 提供 'ExternalDisplay' method
 ///
@@ -29,20 +27,22 @@ class ExternalDisplay {
   int _unplugs = 0;
   bool _isDisposed = false;
 
-  static const MethodChannel _displayController =
-      MethodChannel('displayController');
-  static const EventChannel _monitorStateListener =
-      EventChannel('monitorStateListener');
+  static const MethodChannel _displayController = MethodChannel(
+    'displayController',
+  );
+  static const EventChannel _monitorStateListener = EventChannel(
+    'monitorStateListener',
+  );
 
   // 沒有存活實例時不會再觀察顯示器，因此會忘掉插拔狀態，直到平台再次回報：
   // Android 與 iOS 在開始 listen 後會立刻回報已連接的顯示器，macOS 則在
   // 建立或關閉視窗時才回報。
   static final SharedEventChannel<ExternalDisplay> _monitor =
       SharedEventChannel<ExternalDisplay>(
-    _monitorStateListener,
-    _onMonitorEvent,
-    onStop: () => _isPlugging = false,
-  );
+        _monitorStateListener,
+        _onMonitorEvent,
+        onStop: () => _isPlugging = false,
+      );
 
   /// 初始化 ExternalDisplay class
   ExternalDisplay() {
@@ -55,8 +55,11 @@ class ExternalDisplay {
         // 再補送一次。
         scheduleMicrotask(() {
           if (!_isDisposed && _isPlugging) {
-            notifyEach(_statusListeners, (listener) => listener(true),
-                'an ExternalDisplay status listener');
+            notifyEach(
+              _statusListeners,
+              (listener) => listener(true),
+              'an ExternalDisplay status listener',
+            );
           }
         });
       }
@@ -75,8 +78,11 @@ class ExternalDisplay {
       if (_isPlugging != event) {
         _isPlugging = event;
         for (final display in _monitor.members) {
-          notifyEach(display._statusListeners, (listener) => listener(event),
-              'an ExternalDisplay status listener');
+          notifyEach(
+            display._statusListeners,
+            (listener) => listener(event),
+            'an ExternalDisplay status listener',
+          );
         }
       }
     } else if (event is Map) {
@@ -86,9 +92,11 @@ class ExternalDisplay {
         return;
       }
       for (final display in _monitor.members) {
-        notifyEach(display._receiveParameterListeners,
-            (listener) => listener(action: action, value: event["value"]),
-            'an ExternalDisplay parameter listener');
+        notifyEach(
+          display._receiveParameterListeners,
+          (listener) => listener(action: action, value: event["value"]),
+          'an ExternalDisplay parameter listener',
+        );
       }
     }
   }
@@ -136,16 +144,13 @@ class ExternalDisplay {
     int? height,
     int? targetScreen,
   }) async {
-    final result = await _invoke<dynamic>(
-      'createWindow',
-      {
-        "title": title,
-        "fullscreen": fullscreen,
-        "width": width,
-        "height": height,
-        "targetScreen": targetScreen,
-      },
-    );
+    final result = await _invoke<dynamic>('createWindow', {
+      "title": title,
+      "fullscreen": fullscreen,
+      "width": width,
+      "height": height,
+      "targetScreen": targetScreen,
+    });
     return result == true;
   }
 
@@ -153,8 +158,7 @@ class ExternalDisplay {
   ///
   /// 有視窗被銷毀時回傳 `true`。
   Future<bool> destroyWindow() async {
-    final result =
-        await _invoke<dynamic>('destroyWindow');
+    final result = await _invoke<dynamic>('destroyWindow');
     if (result == true) {
       _currentResolution = null;
     }
@@ -172,10 +176,10 @@ class ExternalDisplay {
   /// 稍早送出的 connect 結果更早到達 Dart。
   Future<bool> connect({String? routeName, int? targetScreen}) async {
     final unplugsBefore = _unplugs;
-    final size = await _invoke<dynamic>(
-      'connect',
-      {"routeName": routeName, "targetScreen": targetScreen},
-    );
+    final size = await _invoke<dynamic>('connect', {
+      "routeName": routeName,
+      "targetScreen": targetScreen,
+    });
     if (_unplugs == unplugsBefore && size is Map) {
       final width = size["width"];
       final height = size["height"];
@@ -192,10 +196,9 @@ class ExternalDisplay {
   ///
   /// 原生端回報成功時回傳 `true`。
   Future<bool> disconnect({String? routeName}) async {
-    final result = await _invoke<dynamic>(
-      'disconnect',
-      {"routeName": routeName},
-    );
+    final result = await _invoke<dynamic>('disconnect', {
+      "routeName": routeName,
+    });
     if (result == true) {
       _currentResolution = null;
     }
@@ -236,10 +239,10 @@ class ExternalDisplay {
 
   /// 發送參數到外部顯示頁面
   Future<bool> sendParameters({required String action, dynamic value}) async {
-    final result = await _invoke<dynamic>(
-      'sendParameters',
-      {"action": action, "value": value},
-    );
+    final result = await _invoke<dynamic>('sendParameters', {
+      "action": action,
+      "value": value,
+    });
     return result == true;
   }
 
@@ -270,7 +273,8 @@ class ExternalDisplay {
 
   /// 取消接收參數
   bool removeReceiveParameterListener(
-      ExternalDisplayParameterListener listener) {
+    ExternalDisplayParameterListener listener,
+  ) {
     return _receiveParameterListeners.remove(listener);
   }
 }

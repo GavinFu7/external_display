@@ -75,128 +75,135 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AppBar(
-          title: const Text('External Display Example'),
-        ),
-        body: Container(
-          color: Colors.white,
-          child: Column(children: [
+      appBar: AppBar(title: const Text('External Display Example')),
+      body: Container(
+        color: Colors.white,
+        child: Column(
+          children: [
             // 顯示外接顯示器狀態
             Container(
-                height: 70,
-                alignment: Alignment.center,
-                child: Text("External Monitor is $state")),
+              height: 70,
+              alignment: Alignment.center,
+              child: Text("External Monitor is $state"),
+            ),
             // 顯示螢幕資訊
             Container(
-                height: 70,
-                alignment: Alignment.center,
-                child: Text(screens.join(", "))),
+              height: 70,
+              alignment: Alignment.center,
+              child: Text(screens.join(", ")),
+            ),
             // 取得螢幕資訊的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
               child: TextButton(
-                  style: ButtonStyle(
-                    foregroundColor:
-                        WidgetStateProperty.all<Color>(Colors.blue),
-                  ),
-                  onPressed: () async {
-                    screens = await externalDisplay.getScreen();
-                    setState(() {});
-                  },
-                  child: const Text("Get Screen")),
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+                ),
+                onPressed: () async {
+                  screens = await externalDisplay.getScreen();
+                  setState(() {});
+                },
+                child: const Text("Get Screen"),
+              ),
             ),
             // 建立外接顯示器視窗的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
               child: TextButton(
-                  style: ButtonStyle(
-                    foregroundColor:
-                        WidgetStateProperty.all<Color>(Colors.blue),
-                  ),
-                  onPressed: () async {
-                    await externalDisplay.createWindow(title: "Testing");
-                  },
-                  child: const Text("Create window")),
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+                ),
+                onPressed: () async {
+                  await externalDisplay.createWindow(title: "Testing");
+                },
+                child: const Text("Create window"),
+              ),
             ),
             // 連接外接顯示器並傳送參數的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
               child: TextButton(
-                  style: ButtonStyle(
-                    foregroundColor:
-                        WidgetStateProperty.all<Color>(Colors.blue),
-                  ),
-                  onPressed: () async {
-                    final connected = await externalDisplay.connect();
-                    if (!connected) {
-                      setState(() {
-                        resolution = "";
-                      });
-                      return;
-                    }
-                    await externalDisplay.waitingTransferParametersReady(
-                      onReady: () {
-                        debugPrint("First transfer parameters ready!");
-                        externalDisplay.sendParameters(
-                          action: "testing",
-                          value: {"c": "cat", "d": "dog"},
-                        );
-                      },
-                      onError: () {
-                        debugPrint("First transfer parameters fail!");
-                      },
-                    );
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+                ),
+                onPressed: () async {
+                  final connected = await externalDisplay.connect();
+                  if (!connected) {
                     setState(() {
-                      resolution =
-                          "width:${externalDisplay.resolution?.width}px, height:${externalDisplay.resolution?.height}px";
+                      resolution = "";
                     });
-                  },
-                  child: const Text("Connect")),
+                    return;
+                  }
+                  await externalDisplay.waitingTransferParametersReady(
+                    onReady: () {
+                      debugPrint("First transfer parameters ready!");
+                      externalDisplay.sendParameters(
+                        action: "testing",
+                        value: {"c": "cat", "d": "dog"},
+                      );
+                    },
+                    onError: () {
+                      debugPrint("First transfer parameters fail!");
+                    },
+                  );
+                  setState(() {
+                    resolution =
+                        "width:${externalDisplay.resolution?.width}px, height:${externalDisplay.resolution?.height}px";
+                  });
+                },
+                child: const Text("Connect"),
+              ),
             ),
             // 用 routeName 連接外接顯示器的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
               child: TextButton(
-                  style: ButtonStyle(
-                    foregroundColor:
-                        WidgetStateProperty.all<Color>(Colors.blue),
-                  ),
-                  onPressed: () async {
-                    final connected =
-                        await externalDisplay.connect(routeName: "Testing");
-                    setState(() {
-                      resolution = connected
-                          ? "width:${externalDisplay.resolution?.width}px, height:${externalDisplay.resolution?.height}px"
-                          : "";
-                    });
-                  },
-                  child: const Text("Connect with route")),
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+                ),
+                onPressed: () async {
+                  final connected = await externalDisplay.connect(
+                    routeName: "Testing",
+                  );
+                  setState(() {
+                    resolution = connected
+                        ? "width:${externalDisplay.resolution?.width}px, height:${externalDisplay.resolution?.height}px"
+                        : "";
+                  });
+                },
+                child: const Text("Connect with route"),
+              ),
             ),
             // 傳送參數的按鈕
             Container(
               height: 70,
               alignment: Alignment.center,
               child: TextButton(
-                  style: ButtonStyle(
-                    foregroundColor:
-                        WidgetStateProperty.all<Color>(Colors.blue),
-                  ),
-                  onPressed: () async {
-                    await externalDisplay.sendParameters(
-                        action: "testing", value: {"a": "apple", "b": "boy"});
-                  },
-                  child: const Text("Transfer parameters")),
+                style: ButtonStyle(
+                  foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+                ),
+                onPressed: () async {
+                  await externalDisplay.sendParameters(
+                    action: "testing",
+                    value: {"a": "apple", "b": "boy"},
+                  );
+                },
+                child: const Text("Transfer parameters"),
+              ),
             ),
             // 顯示解析度
             Container(
-                height: 70,
-                alignment: Alignment.center,
-                child: Text(resolution))
-          ]),
-        ));
+              height: 70,
+              alignment: Alignment.center,
+              child: Text(resolution),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
